@@ -26,3 +26,7 @@ select { font:inherit; padding:.6rem; border-radius:8px; background:var(--card);
 .string.sel > button:first-child { border-color:var(--text); } .string.heard > button:first-child { background:#334155; }
 details { margin-top:1rem; background:var(--card); border-radius:10px; padding:.75rem 1rem; } summary { cursor:pointer; font-weight:600; }
 li { margin:.4rem 0; }
+input[type=range] { width:100%; margin:.5rem 0; }
+.level { position:relative; height:10px; background:#0f172a; border-radius:5px; margin:.5rem 0; overflow:hidden; }
+.level .fill { height:100%; background:var(--good); transition:width .08s; }
+.level .mark { position:absolute; left:25%; top:0; bottom:0; width:2px; background:var(--text); }

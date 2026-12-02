@@ -35,3 +35,10 @@ test('advice direction', () => {
   assert.equal(adviceFor(20).state, 'high')
   assert.equal(adviceFor(2).state, 'good')
 })
+
+test('sensitivity controls the volume threshold', async () => {
+  const { rmsForSensitivity } = await import('./pitch.js')
+  const quiet = tone(110).map((x) => x * 0.05)
+  assert.equal(detectPitch(quiet, sr, { minRms: rmsForSensitivity(1) }), null)
+  assert.ok(detectPitch(quiet, sr, { minRms: rmsForSensitivity(10) }))
+})

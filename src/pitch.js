@@ -1,15 +1,22 @@
 // YIN pitch detection (de Cheveigné & Kawahara, 2002).
 // Returns { freq, clarity } or null if no confident pitch is found.
-export function detectPitch(buf, sampleRate, { minFreq = 60, maxFreq = 1000, threshold = 0.15 } = {}) {
+export function rms(buf) {
+  let sum = 0
+  for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i]
+  return Math.sqrt(sum / buf.length)
+}
+
+// Sensitivity 1..10 -> minimum RMS volume. Higher sensitivity accepts quieter sound (log scale, 0.02 .. 0.0015).
+export const rmsForSensitivity = (s) => 0.02 * (0.0015 / 0.02) ** ((s - 1) / 9)
+
+export function detectPitch(buf, sampleRate, { minFreq = 60, maxFreq = 1000, threshold = 0.15, minRms = 0.008 } = {}) {
   const n = buf.length
   const half = n >> 1
   const maxLag = Math.min(half, Math.floor(sampleRate / minFreq))
   const minLag = Math.max(2, Math.floor(sampleRate / maxFreq))
 
   // Too quiet to be a plucked string.
-  let sum = 0
-  for (let i = 0; i < n; i++) sum += buf[i] * buf[i]
-  if (Math.sqrt(sum / n) < 0.008) return null
+  if (rms(buf) < minRms) return null
 
   // Difference function + cumulative mean normalisation.
   const d = new Float32Array(maxLag + 1)

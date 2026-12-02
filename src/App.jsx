@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { detectPitch } from './pitch.js'
+import { detectPitch, rms, rmsForSensitivity } from './pitch.js'
 import {
   TUNINGS, STRING_NUMBERS, midiOf, midiToFreq, noteLabel, cents, adviceFor, IN_TUNE_CENTS,
 } from './tunings.js'
@@ -25,13 +25,15 @@ export default function App() {
   const [devices, setDevices] = useState([])
   const [deviceId, setDeviceId] = useState(() => store.get('device', ''))
   const [reading, setReading] = useState(null) // { freq, idx, cents }
+  const [sensitivity, setSensitivity] = useState(() => Number(store.get('sensitivity', '5')))
+  const [level, setLevel] = useState(0)
 
   const tuning = TUNINGS.find((t) => t.id === tuningId) ?? TUNINGS[0]
   const targets = tuning.notes.map((n) => ({ note: n, freq: midiToFreq(midiOf(n)) }))
 
   const audio = useRef({})
   const live = useRef({})
-  useEffect(() => { live.current = { targets, selected } })
+  useEffect(() => { live.current = { targets, selected, sensitivity } })
 
   const stop = useCallback(() => {
     const a = audio.current
@@ -41,6 +43,7 @@ export default function App() {
     audio.current = {}
     setListening(false)
     setReading(null)
+    setLevel(0)
   }, [])
 
   const start = useCallback(async () => {
@@ -67,7 +70,10 @@ export default function App() {
 
       const tick = () => {
         analyser.getFloatTimeDomainData(buf)
-        const r = detectPitch(buf, ctx.sampleRate)
+        const sens = live.current.sensitivity
+        const minRms = rmsForSensitivity(sens)
+        setLevel(Math.min(1, rms(buf) / (minRms * 4)))
+        const r = detectPitch(buf, ctx.sampleRate, { minRms })
         const now = performance.now()
         if (r) {
           recent.push(r.freq)
@@ -173,6 +179,20 @@ export default function App() {
         ))}
       </div>
       <p className="muted small">{selected == null ? 'Auto: the tuner picks the closest string.' : `Focused on string ${STRING_NUMBERS[selected]}. Tap it again for Auto.`}</p>
+
+      <details>
+        <summary>Sensitivity</summary>
+        <label className="field">
+          Sensitivity: {sensitivity} / 10
+          <input type="range" min="1" max="10" step="1" value={sensitivity}
+            onChange={(e) => { const v = Number(e.target.value); setSensitivity(v); store.set('sensitivity', String(v)) }} />
+        </label>
+        <div className="level" aria-hidden="true">
+          <div className="fill" style={{ width: `${level * 100}%` }} />
+          <div className="mark" />
+        </div>
+        <p className="muted small">Turn it up if quiet notes are ignored. Turn it down if background noise makes the reading jump around. The bar needs to pass the line for a note to register.</p>
+      </details>
 
       <details>
         <summary>Audio input</summary>
